@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- The puck from the logo, on the ice. Square and full-bleed: iOS and Android cut their own corners. -->
+  <defs>
+    <radialGradient id="ice" cx="0.35" cy="0.25" r="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d5e4f3"/></radialGradient>
+    <radialGradient id="black" cx="0.38" cy="0.3" r="0.8"><stop offset="0" stop-color="#3a3c47"/><stop offset="0.6" stop-color="#17181e"/></radialGradient>
+    <radialGradient id="eye" cx="0.4" cy="0.32" r="0.75"><stop offset="0.5" stop-color="#fff"/><stop offset="1" stop-color="#cfd3dc"/></radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#e6cf9f"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#ice)"/>
+  <rect y="232" width="512" height="48" fill="#dd4a44"/>
+  <circle cx="256" cy="256" r="236" fill="none" stroke="#3f7bd0" stroke-width="26"/>
+  <ellipse cx="270" cy="282" rx="186" ry="184" fill="#0b1220" opacity="0.32"/>
+  <circle cx="256" cy="256" r="182" fill="url(#rim)"/>
+  <circle cx="256" cy="256" r="150" fill="url(#black)"/>
+  <circle cx="256" cy="256" r="112" fill="none" stroke="#000" stroke-width="7" opacity="0.45"/>
+  <g>
+    <circle cx="188" cy="236" r="76" fill="#0b0c10" opacity="0.5"/><circle cx="324" cy="236" r="76" fill="#0b0c10" opacity="0.5"/>
+    <circle cx="188" cy="230" r="72" fill="url(#eye)"/><circle cx="324" cy="230" r="72" fill="url(#eye)"/>
+    <circle cx="214" cy="254" r="37" fill="#101218"/><circle cx="298" cy="206" r="37" fill="#101218"/>
+    <circle cx="201" cy="240" r="11" fill="#fff"/><circle cx="285" cy="192" r="11" fill="#fff"/>
+  </g>
+</svg>

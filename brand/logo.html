@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- The logo, 1200 × 720. scripts/artwork.mjs takes its picture on a transparent background. The o in Around is the puck. -->
+<meta charset="utf-8" />
+<style>
+  @font-face { font-family: Fraunces; src: url(../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-soft-normal.woff2); font-weight: 100 900; }
+  body { margin: 0; width: 1200px; height: 720px; overflow: hidden; }
+  svg { display: block; }
+  text { font-family: Fraunces; font-weight: 900; font-variation-settings: 'SOFT' 100; }
+  .tag text { font-weight: 800; }
+</style>
+<svg viewBox="0 0 1200 720" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="black" cx="0.38" cy="0.3" r="0.8"><stop offset="0" stop-color="#3a3c47"/><stop offset="0.6" stop-color="#17181e"/></radialGradient>
+    <radialGradient id="eye" cx="0.4" cy="0.32" r="0.75"><stop offset="0.5" stop-color="#fff"/><stop offset="1" stop-color="#cfd3dc"/></radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#e6cf9f"/></linearGradient>
+    <g id="puck">
+      <circle r="104" fill="url(#rim)"/><circle r="85" fill="url(#black)"/><circle r="63" fill="none" stroke="#000" stroke-width="5" opacity="0.45"/>
+      <circle cx="-38" cy="-12" r="41" fill="url(#eye)"/><circle cx="39" cy="-12" r="41" fill="url(#eye)"/>
+      <circle cx="-24" cy="2" r="21" fill="#101218"/><circle cx="25" cy="-26" r="21" fill="#101218"/><circle cx="-31" cy="-6" r="6" fill="#fff"/><circle cx="18" cy="-34" r="6" fill="#fff"/>
+    </g>
+    <!-- Laid out by the script below, because the gap for the puck depends on the letters. -->
+    <g id="words"></g>
+  </defs>
+  <g transform="rotate(-4 600 330)">
+    <use href="#words" class="edge" stroke="#fff3dc" stroke-width="58" stroke-linejoin="round" fill="#fff3dc"/>
+    <use href="#words" class="stitch" fill="none" stroke="#cf2a25" stroke-width="42" stroke-linejoin="round"/>
+    <use href="#words" stroke="#fff3dc" stroke-width="35" stroke-linejoin="round" fill="#fff3dc"/>
+    <use href="#words" fill="#cf2a25" id="top"/>
+    <use href="#puck" id="o"/>
+  </g>
+  <g class="tag" transform="rotate(-4 600 330)">
+    <rect x="330" y="586" width="560" height="92" rx="16" fill="#1b57b5" stroke="#fff3dc" stroke-width="8"/>
+    <rect x="343" y="599" width="534" height="66" rx="9" fill="none" stroke="#fff3dc" stroke-width="3" stroke-dasharray="13 8" opacity="0.75"/>
+    <text x="610" y="650" text-anchor="middle" font-size="55" fill="#fff3dc">…and find out.</text>
+  </g>
+</svg>
+<script>
+  const NS = 'http://www.w3.org/2000/svg', words = document.getElementById('words')
+  const add = (text, x, y, size) => { const t = document.createElementNS(NS, 'text'); t.textContent = text; t.setAttribute('x', x); t.setAttribute('y', y); t.setAttribute('font-size', size); words.append(t); return t }
+  Promise.all([document.fonts.load('900 300px Fraunces', 'Puck Around'), document.fonts.load('800 55px Fraunces', '…and')]).then(() => {
+    const p = add('Puck', 0, 296, 330), a = add('Ar', 0, 548, 270), u = add('und', 0, 548, 270), width = t => t.getComputedTextLength()
+    p.setAttribute('x', 600 - width(p) / 2)
+    const gap = 196, total = width(a) + gap + width(u), left = 600 - total / 2
+    a.setAttribute('x', left); u.setAttribute('x', left + width(a) + gap)
+    // A place for the puck, so that the edge goes round it too.
+    const c = document.createElementNS(NS, 'circle'), x = left + width(a) + gap / 2 - 2, y = 474
+    c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', 88); words.append(c)
+    document.getElementById('o').setAttribute('transform', `translate(${x} ${y})`)
+    document.body.className = 'ready'
+  })
+</script>

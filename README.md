@@ -46,6 +46,7 @@ Nothing that you choose this way is saved, and nor are wins with `?wins`, `?scor
 - `src/view/`: everything you see. `Cloths.ts` paints the seven surfaces, `TableView.ts` builds the table round them, `Pieces.ts` has the puck and mallets, `Effects.ts` the trail, sparks and fluff, and `Game.ts` the screens and the loop.
 - `src/lines.ts`: every remark.
 - `src/Sound.ts`: every sound is synthesised.
+- `src/Haptics.ts`: vibration on Android and iPhones, shared with the other games. The patterns are `FEEL` in `src/view/Game.ts`. An iPhone only vibrates when a finger on the screen moves, however slightly, or lifts after a short press.
 
 To tune the feel, change `RULES` in `Table.ts`, and the players in `Rival.ts`. `node tests/bots.mjs 300` prints how often each bot wins and how long matches last. The tests fail if a change makes a level too easy or too hard.
 

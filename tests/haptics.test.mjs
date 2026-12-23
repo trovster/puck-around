@@ -34,23 +34,26 @@ describe('a phone with navigator.vibrate', () => {
 })
 
 describe('an iPhone', () => {
-  // A stand-in for WebKit's switch: once held, it ticks when a moving finger is on the other side of its middle.
+  // A stand-in for WebKit's switch: once held, it ticks when a moving finger is on the other side of its middle. But not if the finger landed
+  // beyond its right end, going by where the switch is after 200 ms.
   const X = 200, WIDTH = 100
-  let area, ticks
+  let area, ticks, enabled
   class Switch extends EventTarget {
-    style = {}; disabled = false; right = false
+    style = {}; disabled = false; right = false; landed = 0
     setAttribute() {} remove() { area.splice(area.indexOf(this), 1) }
     send(type, fingers = [{ clientX: X }], clientX = X) { this.dispatchEvent(Object.assign(new Event(type), { changedTouches: [{ clientX }], targetTouches: fingers })) }
-    move() { this.send('touchmove'); const right = X - parseFloat(this.style.left) > WIDTH / 2; if (right !== this.right) { this.right = right; ticks++ } }
+    at(x) { return x - parseFloat(this.style.left) }
+    start() { this.send('touchstart'); setTimeout(() => { this.landed = this.at(X) }, 200) }
+    move(x = X) { this.send('touchmove', [{ clientX: x }]); const right = this.at(x) > WIDTH / 2; if (right !== this.right && this.landed < 80) { this.right = right; ticks++ } }
   }
   const wait = ms => { now += ms; mock.timers.tick(ms) }
   let haptics
   beforeEach(t => {
-    now = 1000; ticks = 0; navigator.vibrate = undefined
+    now = 1000; ticks = 0; enabled = true; navigator.vibrate = undefined
     Object.defineProperty(navigator, 'maxTouchPoints', { value: 5, configurable: true })
     globalThis.HTMLInputElement = class { get switch() { return true } }
     globalThis.document = { createElement: () => new Switch(), elementFromPoint: x => x === X }
-    area = Object.assign([], { append: s => area.push(s), contains: on => on, getBoundingClientRect: () => ({ left: 0 }), clientLeft: 0 })
+    area = Object.assign([], { append: s => area.push(s), contains: on => on, matches: () => enabled, getBoundingClientRect: () => ({ left: 0 }), clientLeft: 0 })
     mock.timers.reset(); mock.timers.enable({ apis: ['setTimeout'] })
     haptics = new Haptics(area)
   })
@@ -62,6 +65,13 @@ describe('an iPhone', () => {
     assert.ok(nudge > 8 && nudge < burn && burn < both, `${nudge}, ${burn}, ${both}`)
     haptics.stop(); hold()
     assert.equal(ticks, 0)
+  })
+  test('a finger that sets off at once is felt, whichever way it goes', () => {
+    for (const way of [-1, 1]) {
+      const s = area.at(-1); s.start(); haptics.play([10]); ticks = 0
+      for (let i = 1; i <= 25; i++) { wait(10); s.move(X + way * i * 8) }
+      assert.equal(ticks, 1, `${way}`)
+    }
   })
   test('a tick that nobody could feel in time is dropped', () => {
     const s = area.at(-1); s.send('touchstart'); wait(250)
@@ -75,13 +85,15 @@ describe('an iPhone', () => {
     assert.equal(area.length, 2); assert.ok(!area.includes(first))
   })
   test('letting go ticks if there was something to feel, and it was too quick or too still to feel it', () => {
-    const press = (ms, pattern, move) => { const s = area.at(-1); s.send('touchstart'); wait(ms); if (pattern) haptics.play(pattern); if (move) s.move(); s.send('touchend', []); wait(1); return !s.disabled }
-    assert.equal(press(80, NUDGE), true, 'quick'); assert.equal(press(400, CRASH), true, 'still')
-    assert.equal(press(400, CRASH, true), false, 'already felt'); haptics.stop(); assert.equal(press(80), false, 'nothing to feel')
+    const press = (ms, pattern, move, last) => { const s = area.at(-1); s.send('touchstart'); wait(ms); haptics.loop(pattern); if (move) s.move(); if (last) haptics.play(last); s.send('touchend', []); wait(1); return !s.disabled }
+    assert.equal(press(80, NUDGE), true, 'quick'); assert.equal(press(400, BURN), true, 'still')
+    assert.equal(press(400, BURN, true), false, 'already felt'); assert.equal(press(400, BURN, true, CRASH), true, 'something new')
+    haptics.stop(); assert.equal(press(80), false, 'nothing to feel')
   })
   test('a button is clicked with a tick, unless the finger slides off or iOS takes over', () => {
     area.length = 0; haptics.button(area)
     const press = (type, x) => { const s = area.at(-1); s.send('touchstart'); wait(400); haptics.play(CRASH); s.move(); s.send(type, [], x); wait(1); return !s.disabled }
+    enabled = false; assert.equal(press('touchend', X), false, 'disabled'); enabled = true
     assert.equal(press('touchend', X), true); assert.equal(press('touchend', X + 500), false); assert.equal(press('touchcancel', X), false)
     assert.equal(ticks, 0, 'moving on a button never flips the switch, which would lose the click')
   })

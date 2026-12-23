@@ -314,8 +314,8 @@ export class Game {
     const next = nextLock(this.wins)
     ui.news.textContent = this.won ? `You’ve unlocked ${this.won.name}!` : next ? `${plural(next.togo, 'more win')} for ${next.surface.name}.` : ''
     ui.news.classList.toggle('fresh', !!this.won)
-    ui.use.hidden = !this.won; ui.use.textContent = this.won ? `Play on ${this.won.name}` : ''
-    ui.again.className = this.won ? 'small' : 'big'; ui.again.textContent = this.won ? `Rematch on ${this.surface.name}` : 'Rematch'
+    ui.use.hidden = !this.won; ui.use.firstElementChild!.textContent = this.won ? `Play on ${this.won.name}` : ''
+    ui.again.className = this.won ? 'small' : 'big'; ui.again.firstElementChild!.textContent = this.won ? `Rematch on ${this.surface.name}` : 'Rematch'
     this.show('results'); this.arrival = this.won ? 0.9 : 0
     if (won) this.sound?.win(); else this.sound?.lose()
     ;(this.won ? ui.use : ui.again).focus({ preventScroll: true })

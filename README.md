@@ -19,7 +19,7 @@ Play it at [puck-around.games.trovster.com](https://puck-around.games.trovster.c
 - **You are blue,** at the bottom in portrait and on the right in landscape.
 - **Hit it on the move.** The faster your mallet is going, the harder the shot.
 - **Don't sit on it.** Leave the puck on your side for seven seconds and it goes to the other side.
-- **Easy** is here for the snacks, **Medium** owns a wristband and **Hard** called in sick for this.
+- **Easy** has a slower puck, **Medium** has the same opponent at full speed, and **Hard** has a much better one.
 - **Crazy mode** adds three round bumpers to each side. They throw the puck back faster than it arrived, so matches are about half as long and anybody might win.
 - **There are seven tables:** Ice, Baize, Picnic and Denim, then Pub Carpet, Nan's Curtains and Leopard after two, four and six wins. They only look different. They all play the same.
 
@@ -43,7 +43,7 @@ Nothing that you choose this way is saved, and nor are wins with `?wins`, `?scor
 ## How it works
 
 - `src/sim/`: the table, the puck and the mallets (`Table.ts`), the computer player (`Rival.ts`), serving, goals and stalling (`Match.ts`), and what unlocks when (`Surfaces.ts`). It doesn't use three.js, and runs on a fixed 120 Hz step so that tests can replay it exactly. Distances are in table widths.
-- `src/view/`: everything you see. `Cloths.ts` paints the seven surfaces, `TableView.ts` builds the table round them, `Pieces.ts` has the puck and mallets, `Effects.ts` the trail, sparks and fluff, and `Game.ts` the screens and the loop.
+- `src/view/`: everything you see. `Cloths.ts` paints the seven surfaces, `TableView.ts` builds the table round them, `Pieces.ts` has the puck and mallets, `Effects.ts` the trail, sparks and fluff, `Whip.ts` the tablecloth trick, and `Game.ts` the screens and the loop.
 - `src/lines.ts`: every remark.
 - `src/Sound.ts`: every sound is synthesised.
 - `src/Haptics.ts`: vibration on Android and iPhones, shared with the other games. The patterns are `FEEL` in `src/view/Game.ts`. An iPhone only vibrates when a finger on the screen moves, however slightly, or lifts after a short press.

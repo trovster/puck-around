@@ -40,7 +40,9 @@ export class Table {
   readonly mallets: [Body, Body] = [{ x: 0, y: -0.66, vx: 0, vy: 0 }, { x: 0, y: 0.66, vx: 0, vy: 0 }]
   readonly cap: number
   readonly crazy: boolean
-  constructor(crazy = false) { this.crazy = crazy; this.cap = crazy ? RULES.crazyCap : RULES.cap }
+  /** How fast the puck is, as a share of the normal speed. Easy has a slower one. */
+  readonly pace: number
+  constructor(crazy = false, pace = 1) { this.crazy = crazy; this.pace = pace; this.cap = (crazy ? RULES.crazyCap : RULES.cap) * pace }
 
   /** Keeps a mallet on its own half. */
   hold(side: Side) {
@@ -56,7 +58,7 @@ export class Table {
     for (const side of [0, 1] as const) {
       const m = this.mallets[side], dx = p.x - m.x, dy = p.y - m.y, d = Math.hypot(dx, dy), reach = PUCK + MALLET
       if (d >= reach || !d) continue
-      const nx = dx / d, ny = dy / d, speed = -((p.vx - m.vx) * nx + (p.vy - m.vy) * ny)
+      const nx = dx / d, ny = dy / d, speed = -((p.vx - m.vx * this.pace) * nx + (p.vy - m.vy * this.pace) * ny)
       p.x = m.x + nx * reach; p.y = m.y + ny * reach
       if (speed <= 0) continue
       contacts.push({ type: 'hit', side, x: p.x - nx * PUCK, y: p.y - ny * PUCK, nx, ny, speed })
@@ -70,7 +72,7 @@ export class Table {
       if (speed <= 0) return
       contacts.push({ type: 'bump', bumper, x: p.x - nx * PUCK, y: p.y - ny * PUCK, nx, ny, speed })
       p.vx += 2 * speed * nx; p.vy += 2 * speed * ny
-      const v = Math.hypot(p.vx, p.vy), to = Math.max(v * RULES.kick, RULES.least)
+      const v = Math.hypot(p.vx, p.vy), to = Math.max(v * RULES.kick, RULES.least * this.pace)
       p.vx *= to / v; p.vy *= to / v
     })
     this.rails(contacts)

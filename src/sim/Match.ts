@@ -39,8 +39,8 @@ export class Match {
   private bumps = 0
   private news: Event[] = []
 
-  constructor(players: [Player | undefined, Player | undefined], random: () => number, { crazy = false, score = [0, 0] as [number, number] } = {}) {
-    this.table = new Table(crazy); this.score = [...score]
+  constructor(players: [Player | undefined, Player | undefined], random: () => number, { crazy = false, pace = 1, score = [0, 0] as [number, number] } = {}) {
+    this.table = new Table(crazy, pace); this.score = [...score]
     this.rivals = [players[0] && new Rival(players[0], random), players[1] && new Rival(players[1], random)]
     this.serve(0, true)
   }

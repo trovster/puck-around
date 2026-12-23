@@ -6,10 +6,12 @@ import type { Body } from './Table.ts'
 export interface Player { late: number; speed: number; strike: number; miss: number; bank: number }
 export const LEVELS = ['easy', 'medium', 'hard'] as const
 export type Level = (typeof LEVELS)[number]
-export const RIVALS: Record<Level, Player & { name: string; line: string }> = {
-  easy: { name: 'Easy', line: 'Here for the snacks.', late: 0.34, speed: 0.9, strike: 0.8, miss: 0.13, bank: 0 },
-  medium: { name: 'Medium', line: 'Owns a wristband.', late: 0.25, speed: 1.8, strike: 1.4, miss: 0.07, bank: 0.35 },
-  hard: { name: 'Hard', line: 'Called in sick for this.', late: 0.195, speed: 2.45, strike: 1.8, miss: 0.052, bank: 0.7 },
+/** Easy and Medium play equally well. What makes Easy easier is `pace`: a slower puck, as a share of the normal speed. */
+const BEGINNER: Player = { late: 0.34, speed: 0.9, strike: 0.8, miss: 0.13, bank: 0 }
+export const RIVALS: Record<Level, Player & { name: string; line: string; pace: number }> = {
+  easy: { name: 'Easy', line: 'Here for the snacks.', ...BEGINNER, pace: 0.65 },
+  medium: { name: 'Medium', line: 'Owns a wristband.', ...BEGINNER, pace: 1 },
+  hard: { name: 'Hard', line: 'Called in sick for this.', pace: 1, late: 0.195, speed: 2.45, strike: 1.8, miss: 0.052, bank: 0.7 },
 }
 /** How much worse everyone reads a fast shot. */
 const BLUR = 0.6

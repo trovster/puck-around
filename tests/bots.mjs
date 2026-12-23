@@ -17,7 +17,7 @@ export const PLAYERS = {
 
 /** Plays one match to the end. `each` sees every step. */
 export function match(you, them, seed, crazy = false, each) {
-  const m = new Match([PLAYERS[you], PLAYERS[them]], mulberry32(seed), { crazy }), count = { hit: 0, rail: 0, bump: 0, goal: 0, own: 0, handover: 0, nag: 0, serve: 0, over: 0 }
+  const m = new Match([PLAYERS[you], PLAYERS[them]], mulberry32(seed), { crazy, pace: PLAYERS[them].pace }), count = { hit: 0, rail: 0, bump: 0, goal: 0, own: 0, handover: 0, nag: 0, serve: 0, over: 0 }
   while (m.phase !== 'over' && m.time < 1800) { const events = m.step(); for (const e of events) { count[e.type]++; if (e.own) count.own++ } each?.(m, events) }
   return { won: m.score[0] > m.score[1], score: m.score, time: m.time, finished: m.phase === 'over', ...count }
 }
@@ -36,7 +36,7 @@ if (process.argv[1]?.endsWith('bots.mjs')) {
   const [n = '300', job] = process.argv.slice(2)
   if (job) console.log(JSON.stringify(matches(...JSON.parse(job), +n)))
   else {
-    const jobs = [false, true].flatMap(crazy => [...['casual', 'good'].flatMap(you => ['easy', 'medium', 'hard'].map(them => [you, them, crazy])), ['medium', 'medium', crazy]]), rows = []
+    const jobs = [false, true].flatMap(crazy => [...['casual', 'good'].flatMap(you => ['easy', 'medium', 'hard'].map(them => [you, them, crazy])), ['casual', 'casual', crazy]]), rows = []
     const work = async () => { for (let i; (i = jobs.findIndex(Boolean)) >= 0;) { const j = jobs[i]; jobs[i] = null; rows[i] = JSON.parse(await new Promise((ok, no) => execFile(process.execPath, [process.argv[1], n, JSON.stringify(j)], (e, out) => e ? no(e) : ok(out)))) } }
     await Promise.all(Array.from({ length: Math.max(1, availableParallelism() - 2) }, work))
     console.table(rows.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'number' ? +v.toFixed(k === 'win' ? 0 : 2) : v]))))

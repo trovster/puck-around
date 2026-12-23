@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { mulberry32 } from '../src/sim/Noise.ts'
+import { RIVALS } from '../src/sim/Rival.ts'
 import { BUMPERS, CORNER, END, GOAL, HALF, MALLET, PUCK, RULES, Table } from '../src/sim/Table.ts'
 
 const EPS = 1e-9, speed = p => Math.hypot(p.vx, p.vy)
@@ -79,4 +80,15 @@ test('a mallet can pin the puck, but never overlaps it', () => {
   Object.assign(t.puck, { x: 0.45, y: -0.5, vx: 0, vy: 0 })
   m.x = 0.2; m.y = -0.5
   for (let i = 0; i < 200; i++) { m.vx = 2; m.x += m.vx / 120; t.hold(0); t.step([]); assert.ok(Math.hypot(m.x - t.puck.x, m.y - t.puck.y) > PUCK + MALLET - 1e-6) }
+})
+
+test('Easy has the same opponent as Medium, and a slower puck', () => {
+  const { name, line, pace, ...easy } = RIVALS.easy, { name: n, line: l, pace: normal, ...medium } = RIVALS.medium
+  assert.deepEqual(easy, medium); assert.equal(normal, 1); assert.ok(pace < 0.8)
+  const top = pace => { // hit it as hard as you can, up the middle
+    const t = new Table(false, pace); Object.assign(t.puck, { x: 0, y: -0.3 }); Object.assign(t.mallets[0], { x: 0, y: -0.44, vy: 9 })
+    for (let i = 0; i < 4; i++) { t.mallets[0].y += 9 / 120; t.step([]) }
+    return speed(t.puck)
+  }
+  assert.ok(Math.abs(top(pace) / top(1) - pace) < 0.02, `${top(pace)} and ${top(1)}`)
 })

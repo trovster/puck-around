@@ -25,3 +25,6 @@ IDEAS.md
 concepts/
 .agents/
 skills-lock.json
+
+public/assets/startup/
+__pycache__/

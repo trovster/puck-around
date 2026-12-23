@@ -20,6 +20,7 @@ import { loadFabrics } from './Fabric.ts'
 import { BLUE, MalletView, Puck, RED } from './Pieces.ts'
 import { MOUTH, RAIL, Stage } from './Stage.ts'
 import { TableView } from './TableView.ts'
+import { Whip, above } from './Whip.ts'
 
 type State = 'title' | 'playing' | 'paused' | 'results'
 const IDS = ['levels', 'level-line', 'tables', 'table-line', 'crazy', 'go', 'pause', 'remark', 'hint', 'status', 'end', 'verdict', 'yours', 'theirs', 'news', 'again', 'use', 'home', 'resume', 'leave', 'mute', 'hud'] as const
@@ -52,6 +53,7 @@ export class Game {
   table = new TableView()
   private app: HTMLElement
   private effects = new Effects()
+  private whip = new Whip()
   private puck = new Puck()
   private mallets = [new MalletView(BLUE), new MalletView(RED)] as const
   private sound?: Sound
@@ -97,7 +99,8 @@ export class Game {
     this.ui = Object.fromEntries(IDS.map(id => [id, document.getElementById(id)!])) as typeof this.ui
     const canvas = app.querySelector('canvas')!, { options, ui } = this
     this.stage = new Stage(canvas)
-    this.stage.scene.add(this.table.root, this.effects.root, this.puck.root, ...this.mallets.map(m => m.root))
+    this.stage.scene.add(this.table.root, this.whip.root, this.effects.root, this.puck.root, ...this.mallets.map(m => m.root))
+    above(this.effects.root, this.puck.root, ...this.mallets.map(m => m.root))
     this.input = new Input(ui.hud, {
       drag: (dx, dy) => { const d = this.stage.world(dx / this.stage.scale, -dy / this.stage.scale); this.steer(this.aim.x + d.x, this.aim.y + d.y) },
       point: (x, y) => { const p = this.stage.toTable(x, y); this.steer(p.x, p.y) },
@@ -222,16 +225,20 @@ export class Game {
     })
   }
   /** The tablecloth trick: the old one goes, and everything on it stays where it was. */
-  private trick(surface: Surface) { this.table.show(surface, true, this.calm.matches); this.table.turn(this.stage.turned); this.sound?.whip(); for (const m of this.mallets) m.shake(1); this.effects.cut() }
+  private trick(surface: Surface) {
+    if (surface === this.shown) return
+    this.whip.start(this.stage, [this.effects.root, this.puck.root, ...this.mallets.map(m => m.root)], this.calm.matches)
+    this.shown = surface; this.table.show(surface); this.table.turn(this.stage.turned); this.sound?.whip(); for (const m of this.mallets) m.shake(1); this.effects.cut()
+  }
 
   /** Two computer players, behind the choices. The red one plays as well as it's going to. */
-  private demo() { this.play(new Match([RIVALS.medium, RIVALS[this.level]], mulberry32(Math.random() * 1e9), { crazy: this.crazy })); this.table.score() }
+  private demo() { this.play(new Match([RIVALS.medium, RIVALS[this.level]], mulberry32(Math.random() * 1e9), { crazy: this.crazy, pace: RIVALS[this.level].pace })); this.table.score() }
   private play(match: Match) {
     this.match = match; this.owed = 0; this.over = 0; this.sinking = undefined; this.dropped = 9; this.effects.clear(); this.table.set(match.table.crazy); this.mallets[1].look(this.level); this.remember()
     Object.assign(this.aim, { x: 0, y: HOME, fromX: 0, fromY: HOME })
   }
   private show(state: State) { this.state = state; this.app.dataset.state = state; this.sound?.hum(state === 'playing') }
-  private home() { this.won = undefined; this.arrival = 0; this.show('title'); if (this.table.look && this.shown !== this.surface) this.trick(this.surface); this.shown = this.surface; this.hush(); this.demo(); this.locks(); this.check(); this.describe(this.surface); this.sound?.setActive(true); this.input.clear() }
+  private home() { this.won = undefined; this.arrival = 0; this.show('title'); this.trick(this.surface); this.hush(); this.demo(); this.locks(); this.check(); this.describe(this.surface); this.sound?.setActive(true); this.input.clear() }
   /** The table that is out, which might not be the one that was chosen. */
   private shown = this.surface
 
@@ -239,10 +246,9 @@ export class Game {
 
   private begin(surface = this.surface, score = '') {
     if (surface !== this.surface) { this.surface = surface; if (!this.options.has('table')) saveTable(surface); this.check() }
-    if (this.shown !== surface && this.state !== 'title') this.trick(surface)
-    this.shown = surface; this.won = undefined; this.arrival = 0
+    this.trick(surface); this.won = undefined; this.arrival = 0
     const from = score.split('-').map(n => clamp(Math.floor(Number(n)) || 0, 0, TO_WIN - 1)) as [number, number]
-    this.play(new Match([undefined, RIVALS[this.level]], mulberry32(Math.random() * 1e9), { crazy: this.crazy, score: from.length === 2 ? from : [0, 0] }))
+    this.play(new Match([undefined, RIVALS[this.level]], mulberry32(Math.random() * 1e9), { crazy: this.crazy, pace: RIVALS[this.level].pace, score: from.length === 2 ? from : [0, 0] }))
     this.table.score(this.match.score); this.table.turn(this.stage.turned)
     this.moved = 0; this.input.clear(); this.show('playing'); this.sound?.setActive(true); this.say(from[0] === 6 && from[1] === 6 ? 'sixAll' : 'first', 1)
     ;(document.activeElement as HTMLElement | null)?.blur()
@@ -362,10 +368,10 @@ export class Game {
     if (!s && dt) effects.streak(x, y, speed, table.look.trail, calm)
     mallets[0].update(lerp(ax, t.mallets[0].x, k), lerp(ay, t.mallets[0].y, k), { x, y }, stage.turned, dt, calm)
     mallets[1].update(lerp(bx, t.mallets[1].x, k), lerp(by, t.mallets[1].y, k), { x, y }, stage.turned, dt, calm)
-    effects.update(dt); table.update(dt)
+    effects.update(dt); table.update(dt, calm); this.whip.update(dt)
 
     if (this.over && (this.over += dt) > SINK) { this.over = 0; this.finish() }
-    if (this.arrival && (this.arrival -= dt) <= 0) { this.arrival = 0; if (this.won) { this.shown = this.won; this.trick(this.won); this.sound?.unlock() } }
+    if (this.arrival && (this.arrival -= dt) <= 0) { this.arrival = 0; if (this.won) { this.trick(this.won); this.sound?.unlock() } }
     // A remark goes when it's been read, or when the puck comes near it.
     if (this.said.until && (this.time > this.said.until || match.phase === 'play' && this.dropped > 0.4 && Math.abs(y - (this.said.side ? 0.45 : -0.45)) < (stage.turned ? 0.45 : 0.22) && (!stage.turned || x < 0))) this.hush()
     const hint = state === 'playing' && this.moved < 0.25 && match.time > 1.2 ? (this.app.classList.contains('touch') ? 'Drag anywhere to move your mallet' : 'Move the mouse, or use the arrow keys') : ''

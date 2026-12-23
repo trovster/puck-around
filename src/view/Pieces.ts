@@ -1,4 +1,4 @@
-import { CapsuleGeometry, CylinderGeometry, Group, LatheGeometry, Mesh, MeshStandardMaterial, SphereGeometry, TorusGeometry, Vector2 } from 'three'
+import { CapsuleGeometry, Color, CylinderGeometry, Group, LatheGeometry, Mesh, MeshStandardMaterial, SphereGeometry, TorusGeometry, Vector2 } from 'three'
 import type { BufferGeometry, Material } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { clamp } from '../sim/Noise.ts'
@@ -9,6 +9,8 @@ export const RED = '#d9302a', BLUE = '#1f63cc'
 const CREAM = new MeshStandardMaterial({ color: '#fff1d6', roughness: 0.4 })
 const EYE = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.12 })
 const PUPIL = new MeshStandardMaterial({ color: '#12141a', roughness: 0.25 })
+/** How far down Easy's eyelids are. */
+const SLEEPY = 0.42
 const turned = (points: [number, number][], steps = 48) => new LatheGeometry(points.map(([x, y]) => new Vector2(x, y)).reverse(), steps).rotateX(Math.PI / 2)
 /** Everything of one material that moves together is one mesh. Only the outlines cast shadows, because each one that does is drawn twice. */
 const part = (shapes: BufferGeometry[], material: Material, cast = false) => { const m = new Mesh(mergeGeometries(shapes)!, material); m.castShadow = cast; m.receiveShadow = true; return m }
@@ -40,6 +42,8 @@ export class MalletView {
   private face = new Group()
   private eyes: Eye[]
   private lids: Mesh
+  /** How far down the eyelids are: 0 is right up out of sight, and 1 is shut. */
+  private shut = 0
   private brow: Mesh
   private was = { x: 0, y: 0, vx: 0, vy: 0 }
   private wobble = 0
@@ -54,8 +58,9 @@ export class MalletView {
     this.root.add(part([turned([[r * 0.78, 0.3], [r * 0.81, 0.36], [r * 0.9, 0.36], [r * 0.93, 0.3]])], CREAM))
     const size = 0.31, dot = new SphereGeometry(size * 0.47, 18, 10).scale(1, 1, 0.35), both = (shape: (x: number) => BufferGeometry) => [-0.3, 0.3].map(shape)
     this.face.add(part(both(x => new SphereGeometry(size, 24, 14).scale(1, 1, 0.62).translate(x, 0, 0.5)), EYE, true), part(both(x => new TorusGeometry(size * 0.97, 0.035, 8, 28).translate(x, 0, 0.52)), plastic))
-    this.lids = part(both(x => new SphereGeometry(size * 1.07, 24, 12, 0, Math.PI).translate(x, 0, 0)), plastic)
-    this.lids.position.z = 0.5; this.lids.scale.z = 0.72; this.face.add(this.lids)
+    // Half a ball over each eye, which turns to open and shut. The flattening is outside the turning, or they'd be the wrong shape.
+    const flat = new Group(); flat.position.z = 0.5; flat.scale.z = 0.72; this.face.add(flat)
+    this.lids = part(both(x => new SphereGeometry(size * 1.06, 28, 14, 0, Math.PI).translate(x, 0, 0)), new MeshStandardMaterial({ color: new Color(color).multiplyScalar(0.82), roughness: 0.34 })); flat.add(this.lids)
     this.eyes = [-1, 1].map(s => {
       const pupil = part([dot], PUPIL); this.face.add(pupil)
       return { x: s * 0.3, pupil, px: 0, py: 0, vx: 0, vy: 0 }
@@ -98,8 +103,9 @@ export class MalletView {
       const out = Math.hypot(e.px, e.py); if (out > reach) { e.px *= reach / out; e.py *= reach / out; e.vx *= 0.3; e.vy *= 0.3 }
       e.pupil.position.set(e.x + e.px, e.py, 0.5 + 0.192 * Math.sqrt(Math.max(0.2, 1 - (e.px ** 2 + e.py ** 2) / 0.14)))
     })
-    this.lids.visible = this.mood === 'easy' && !this.dizzy || this.blink < 0
-    this.lids.rotation.x = this.blink < 0 ? 0.35 : -Math.PI / 2 + 0.12
+    const to = this.blink < 0 ? 1 : this.mood === 'easy' && !this.dizzy ? SLEEPY : 0
+    this.shut += (to - this.shut) * Math.min(1, dt * 28)
+    this.lids.visible = this.shut > 0.04; this.lids.rotation.x = (this.shut - 1) * Math.PI
   }
 }
 const local = (x: number, y: number, turnedQuarter: boolean) => turnedQuarter ? { px: -y, py: x } : { px: x, py: y }

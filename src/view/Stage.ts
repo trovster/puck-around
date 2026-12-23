@@ -1,4 +1,5 @@
 import { BackSide, BoxGeometry, Color, HemisphereLight, Mesh, MeshBasicMaterial, NeutralToneMapping, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, Scene, SpotLight, WebGLRenderer } from 'three'
+import type { WebGLRenderTarget } from 'three'
 import { END, HALF } from '../sim/Table.ts'
 import { fabric } from './Fabric.ts'
 
@@ -24,6 +25,7 @@ export class Stage {
   turned = false
   private ratio = Math.min(devicePixelRatio, 2)
   private slow = { time: 0, frames: 0 }
+  private floor: Mesh
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
@@ -42,8 +44,8 @@ export class Stage {
     scene.environment = generator.fromScene(room, 0.02).texture; scene.environmentIntensity = 0.5
     generator.dispose()
     // A dark carpet, a long way down.
-    const floor = new Mesh(new PlaneGeometry(120, 120), fabric('felt', '#1f2a40', { tile: 14, envMapIntensity: 0 }))
-    floor.position.z = -5; floor.receiveShadow = true; scene.add(floor)
+    this.floor = new Mesh(new PlaneGeometry(120, 120), fabric('felt', '#1f2a40', { tile: 14, envMapIntensity: 0 }))
+    this.floor.position.z = -5; this.floor.receiveShadow = true; scene.add(this.floor)
   }
 
   /** `inset`: what to keep clear of, in pixels. `zoom` and `shift` (in pixels) move the table out of the way of the menus. */
@@ -68,6 +70,14 @@ export class Stage {
   toScreen(x: number, y: number) { const { middle: m, scale: s } = this; return this.turned ? { x: m.x - y * s, y: m.y - x * s } : { x: m.x + x * s, y: m.y - y * s } }
 
   render() { this.renderer.render(this.scene, this.camera) }
+  /** Takes a picture of part of the screen (in pixels, even off its edges), with nothing behind the table. */
+  picture(target: WebGLRenderTarget, { left, top, width, height }: { left: number; top: number; width: number; height: number }) {
+    const { renderer: r, scene, camera, floor } = this, { view } = camera, shot = camera.clone(), { background } = scene
+    shot.setViewOffset(view!.fullWidth, view!.fullHeight, view!.offsetX + left, view!.offsetY + top, width, height)
+    floor.visible = false; scene.background = null; r.setClearColor(0, 0); r.setRenderTarget(target)
+    r.render(scene, shot)
+    floor.visible = true; scene.background = background; r.setRenderTarget(null)
+  }
 
   /** Draws fewer pixels if this device can't keep up. */
   pace(ms: number) {

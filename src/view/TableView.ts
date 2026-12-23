@@ -1,6 +1,7 @@
-import { CanvasTexture, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Shape, SphereGeometry, TubeGeometry, CatmullRomCurve3, Vector3 } from 'three'
-import type { BufferGeometry, Material, Object3D } from 'three'
+import { BufferGeometry, CanvasTexture, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Shape, SphereGeometry, TubeGeometry, CatmullRomCurve3, Vector3 } from 'three'
+import type { Material, Object3D } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { clamp } from '../sim/Noise.ts'
 import type { Surface } from '../sim/Surfaces.ts'
 import { BUMPERS, CORNER, END, GOAL, HALF, RULES } from '../sim/Table.ts'
 import { LOOKS, paint, pocket } from './Cloths.ts'
@@ -9,10 +10,8 @@ import { bumps, fabric, sew } from './Fabric.ts'
 import type { Point } from './Fabric.ts'
 import { K, MOUTH, RAIL } from './Stage.ts'
 
-/** Pixels in a table width, for the painted surface. */
-const DETAIL = 1100
-/** Seconds to whip a cloth away. */
-const WHIP = 0.5
+/** Pixels in a table width, for the painted surface: as many as this screen can show, whichever way up it is. More would only make changing tables slower. */
+const DETAIL = clamp(Math.min(Math.min(screen.width, screen.height) / 2 / (HALF + RAIL), Math.max(screen.width, screen.height) / 2 / (END + MOUTH)) * Math.min(devicePixelRatio, 2), 600, 1100)
 const TALL = 0.42
 
 const material = (p: Look['rail'], rest = {}) => p.kind ? fabric(p.kind, p.color, { tile: p.tile ?? 1, ...rest }) : new MeshStandardMaterial({ color: p.color, roughness: 0.32, ...rest })
@@ -34,8 +33,9 @@ const DIGITS: Point[][][] = [
 ]
 const DIGIT = 0.096
 
-interface Cushion { root: Group; hit: number; material: MeshStandardMaterial }
-interface Build { root: Group; surface: Mesh; look: Look; paint: CanvasTexture; score: [Group, Group]; cushions: Cushion[]; things: Set<BufferGeometry | Material | { dispose(): void }> }
+/** `out`: how far it has come out of the rail, from 0 to 1. */
+interface Cushion { root: Group; hit: number; out: number; material: MeshStandardMaterial }
+interface Build { root: Group; surface: Mesh; look: Look; paint: CanvasTexture; score: [Group, Group]; cushions: Cushion[]; /** What to throw away with it. Not the materials: they are tiny, and keeping them keeps their shaders, so the next table is quicker to make. */ things: Set<{ dispose(): void }> }
 
 /** The table you see: its surface, rails, goals and bumpers. */
 export class TableView {
@@ -43,27 +43,16 @@ export class TableView {
   private now?: Build
   private crazy = false
   private numbers: [number, number] | undefined
-  private flying?: { mesh: Mesh; at: number; away: boolean; calm: boolean; drop: () => void }
 
-  /** Changes the table. With `trick`, the old cloth is whipped away, or a new one is thrown over the ice. */
-  show(surface: Surface, trick = false, calm = false) {
-    this.land()
-    const old = this.now, next = this.build(surface)
-    this.now = next; this.root.add(next.root); this.set(this.crazy); this.score(this.numbers)
-    if (!old) return
-    if (!trick) { this.root.remove(old.root); this.free(old); return }
-    const away = !!old.look.weave, cloth = away ? old : next
-    const flat = new MeshStandardMaterial({ map: cloth.paint, roughness: 1, side: DoubleSide, envMapIntensity: 0.4, transparent: calm })
-    const mesh = new Mesh(new PlaneGeometry(2 * HALF * K + 1, 2 * END * K + 1, 24, 36), flat)
-    mesh.castShadow = !calm; mesh.receiveShadow = true; mesh.position.z = 0.06; mesh.renderOrder = 1
-    if (away) this.root.remove(old.root); else { this.root.remove(next.root); this.root.add(old.root) } // the ice stays until the cloth has landed
-    this.root.add(mesh)
-    this.flying = { mesh, at: 0, away, calm, drop: () => { mesh.removeFromParent(); mesh.geometry.dispose(); flat.dispose(); old.root.removeFromParent(); this.root.add(next.root); this.free(old) } }
+  show(surface: Surface) {
+    const old = this.now
+    this.now = this.build(surface); this.root.add(this.now.root); this.score(this.numbers)
+    for (const c of this.now.cushions) { c.out = this.crazy ? 1 : 0; c.root.visible = this.crazy }
+    if (old) { old.root.removeFromParent(); for (const t of old.things) t.dispose() }
   }
-  private land() { this.flying?.drop(); this.flying = undefined }
 
   /** Whether the bumpers are out. */
-  set(crazy: boolean) { this.crazy = crazy; for (const c of this.now?.cushions ?? []) c.root.visible = crazy }
+  set(crazy: boolean) { this.crazy = crazy }
   bump(i: number) { const c = this.now?.cushions[i]; if (c) c.hit = 1 }
 
   /** The score, sewn or painted on. Nothing on the opening screen. */
@@ -82,32 +71,20 @@ export class TableView {
   /** Keeps the numbers upright on the screen. */
   turn(turned: boolean) { for (const g of this.now?.score ?? []) g.rotation.z = turned ? -Math.PI / 2 : 0 }
 
-  update(dt: number) {
+  update(dt: number, calm: boolean) {
+    const to = this.crazy ? 1 : 0
     for (const c of this.now?.cushions ?? []) {
-      if (c.hit <= 0) continue
-      c.hit = Math.max(0, c.hit - dt * 2.6)
-      const t = 1 - c.hit, squash = Math.sin(t * 22) * c.hit * c.hit * 0.3
-      c.root.scale.set(1 + squash - c.hit * c.hit * 0.12, 1 - squash * 0.35, 1 + c.hit * 0.25); c.material.emissiveIntensity = c.hit * c.hit * 1.1
-      if (!c.hit) c.root.scale.setScalar(1)
+      if (c.hit <= 0 && c.out === to) continue
+      c.hit = Math.max(0, c.hit - dt * 2.6); c.out = calm ? to : clamp(c.out + (to ? dt : -dt) * 4, 0, 1)
+      const t = 1 - c.hit, squash = Math.sin(t * 22) * c.hit * c.hit * 0.3, u = c.out - 1, spring = 1 + 2.7 * u ** 3 + 1.7 * u * u // a little too far, and back
+      c.root.visible = c.out > 0; c.material.emissiveIntensity = c.hit * c.hit * 1.1
+      c.root.scale.set(1 + squash - c.hit * c.hit * 0.12, 1 - squash * 0.35, 1 + c.hit * 0.25).multiplyScalar(Math.max(0.01, spring))
     }
-    const f = this.flying
-    if (!f) return
-    f.at += dt / (f.calm ? 0.35 : WHIP)
-    const t = Math.min(1, f.at), m = f.mesh.material as MeshStandardMaterial
-    if (f.calm) m.opacity = f.away ? 1 - t : t
-    else {
-      const gone = f.away ? t * t * (2.4 - 1.4 * t) : (1 - t) ** 3, p = f.mesh.geometry.attributes.position!
-      f.mesh.position.x = (f.away ? 1 : -1) * gone * 24; f.mesh.rotation.z = gone * -0.35
-      const loose = f.away ? Math.min(1, t * 4) : 1 - t
-      for (let i = 0; i < p.count; i++) p.setZ(i, (Math.sin(p.getX(i) * 1.1 - f.at * 16 + p.getY(i) * 0.25) + 1) * 0.22 * loose)
-      p.needsUpdate = true; f.mesh.geometry.computeVertexNormals()
-    }
-    if (t >= 1) this.land()
   }
 
   private build(surface: Surface): Build {
     const look = LOOKS[surface.id], root = new Group(), things: Build['things'] = new Set()
-    const add = (o: Object3D, cast = true, to: Object3D = root) => { o.traverse(c => { if (c instanceof Mesh) { c.castShadow = cast; c.receiveShadow = true; if (!(c instanceof InstancedMesh) || c.geometry !== undefined) things.add(c.material as Material) } }); to.add(o); return o }
+    const add = (o: Object3D, cast = true, to: Object3D = root) => { o.traverse(c => { if (c instanceof Mesh) { c.castShadow = cast; c.receiveShadow = true } }); to.add(o); return o }
 
     // The surface, which is a little bigger than the playing area to run under the rails. Holes are left for the goals.
     const half = HALF + 0.05, end = END + 0.05, canvas = document.createElement('canvas')
@@ -146,7 +123,6 @@ export class TableView {
     const thread = look.thread ? new MeshStandardMaterial({ color: look.thread, roughness: 0.7, envMapIntensity: 0.4 }) : undefined
     this.thread = thread
     if (thread) {
-      things.add(thread)
       const crease = (s: number, r: number) => arc(0, s * END, r, s > 0 ? Math.PI : 0, s > 0 ? Math.PI * 2 : Math.PI, 40)
       const lines: Point[][] = [[{ x: -HALF, y: 0 }, { x: HALF, y: 0 }], arc(0, 0, 0.15, 0, Math.PI * 2, 48), [{ x: 0, y: -0.02 }, { x: 0, y: 0.02 }]]
       if (look.double) {
@@ -182,21 +158,41 @@ export class TableView {
 
     // Crazy mode: fat round cushions, each with a button.
     const cushions = BUMPERS.map((b, i): Cushion => {
-      const group = new Group(), stuff = material(look.cushion, { emissive: new Color(look.cushion.color), emissiveIntensity: 0 }), far = HALF + RAIL + 0.004 - Math.abs(b.x), wide = Math.acos(-far / RULES.bump), s = b.side
-      const shape = arc(0, 0, RULES.bump, Math.PI - wide, Math.PI + wide, 26).map(p => ({ x: (p.x - far) * s, y: p.y }))
-      add(new Mesh(solid(shape, 0.66, 0.26), stuff), true, group)
+      const group = new Group(), stuff = material(look.cushion, { emissive: new Color(look.cushion.color), emissiveIntensity: 0 }), s = b.side
+      add(new Mesh(cushion((Math.abs(b.x) - HALF - RAIL + 0.002) * K, s), stuff), true, group)
       const button = new Mesh(new CylinderGeometry(0.13, 0.15, 0.1, 20).rotateX(Math.PI / 2), new MeshStandardMaterial({ color: look.piping ?? '#fff3dc', roughness: 0.5 }))
-      button.position.set(-s * 0.36, 0, 0.67); button.visible = i % 3 !== 1 || s < 0 // the pause button is the one in the middle
+      button.position.set(-s * 0.36, 0, 0.74); button.visible = i % 3 !== 1 || s < 0 // the pause button is the one in the middle
       add(button, false, group)
-      group.position.set(s * (HALF + RAIL + 0.004) * K, b.y * K, 0); root.add(group)
-      return { root: group, hit: 0, material: stuff }
+      group.position.set(s * (HALF + RAIL - 0.002) * K, b.y * K, 0); root.add(group)
+      return { root: group, hit: 0, out: 0, material: stuff }
     })
     root.traverse(o => { if (o instanceof Mesh && !(o instanceof InstancedMesh && o.geometry.type === 'CapsuleGeometry')) things.add(o.geometry) })
     const score = [0, 1].map(side => { const g = new Group(); g.position.set(0.395 * K, (side ? 1 : -1) * 0.13 * K, 0); root.add(g); return g }) as [Group, Group]
     return { root, surface: plane, look, paint: map, score, cushions, things }
   }
-  private free(build: Build) { for (const t of build.things) t.dispose() }
   get look() { return this.now!.look }
+}
+
+/**
+ * A slice of a fat round cushion, cut straight along the outside of the rail, which is `cut` from its middle. The whole of its
+ * outline is just above the rail and overhangs its foot, so the camera sees one clean curve and one straight line.
+ */
+function cushion(cut: number, side: number) {
+  const R = RULES.bump * K, wide = Math.acos(cut / R), wall = TALL + 0.03, dome = 0.3, ROUND = 32, UP = 10, at: number[] = [], uv: number[] = [], index: number[] = []
+  /** How high the stuffing comes, this far in from an edge. */
+  const puff = (d: number, soft: number) => Math.sqrt(1 - (1 - Math.min(1, d / soft)) ** 2)
+  for (let i = 0; i <= ROUND; i++) {
+    const a = (i / ROUND * 2 - 1) * wide, near = Math.min(R, cut / Math.cos(a))
+    let last: [number, number] | undefined, run = 0 // along the cloth, so that it isn't stretched over the edge
+    const add = (r: number, z: number) => { run += last ? Math.hypot(r - last[0], z - last[1]) : r; last = [r, z]; at.push(side * (cut - r * Math.cos(a)), side * r * Math.sin(a), z); uv.push(-run * Math.cos(a), run * Math.sin(a)) }
+    for (let j = 0; j <= UP; j++) { const r = near + (R - near) * (1 - (1 - j / UP) ** 2); add(r, wall + dome * puff(R - r, 0.6) * puff(Math.max(0, r * Math.cos(a) - cut), 0.45)) }
+    add(R - 0.13, 0)
+  }
+  const row = UP + 2
+  for (let i = 0; i < ROUND; i++) for (let j = 0; j < row - 1; j++) { const a = i * row + j, b = a + row; index.push(a, b, a + 1, b, b + 1, a + 1) }
+  const g = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(at, 3)).setAttribute('uv', new Float32BufferAttribute(uv, 2)).setIndex(index)
+  g.computeVertexNormals()
+  return g
 }
 
 /** A number painted on the ice. */

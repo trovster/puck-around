@@ -4,9 +4,11 @@
 
 > **…and find out.**
 
-A funny arcade air hockey game, built with three.js. First to seven, against a plastic mallet with googly eyes or somebody else on their own phone, on a proper table or on one that somebody has upholstered.
+[![Play Puck Around](play-the-game.svg)](https://puck-around.games.trovster.com)
+<br>
+[Find out more](https://games.trovster.com/puck-around/)
 
-Play it at [puck-around.games.trovster.com](https://puck-around.games.trovster.com/).
+A funny arcade air hockey game, built with three.js. First to seven, against a plastic mallet with googly eyes or somebody else on their own phone, on a proper table or on one that somebody has upholstered.
 
 ## Controls
 

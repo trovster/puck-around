@@ -42,6 +42,7 @@ export class TableView {
   readonly root = new Group()
   private now?: Build
   private crazy = false
+  private joined = false
   private numbers: [number, number] | undefined
 
   show(surface: Surface) {
@@ -51,8 +52,8 @@ export class TableView {
     if (old) { old.root.removeFromParent(); for (const t of old.things) t.dispose() }
   }
 
-  /** Whether the bumpers are out. */
-  set(crazy: boolean) { this.crazy = crazy }
+  /** Whether the bumpers are out, and whether you're the red one. */
+  set(crazy: boolean, joined: boolean) { this.crazy = crazy; this.joined = joined }
   bump(i: number) { const c = this.now?.cushions[i]; if (c) c.hit = 1 }
 
   /** The score, sewn or painted on. Nothing on the opening screen. */
@@ -64,7 +65,7 @@ export class TableView {
       for (const child of [...group.children]) { child.removeFromParent(); const { material: m, geometry: g } = child as Mesh; if (!now.look.thread) { (m as MeshBasicMaterial).map?.dispose(); (m as Material).dispose(); g.dispose() } else (child as InstancedMesh).dispose() }
       if (!numbers) return
       const lines = DIGITS[numbers[side]!]!.map(line => line.map(p => ({ x: (p.x - 0.5) * DIGIT, y: (p.y - 0.75) * DIGIT })))
-      group.add(now.look.thread ? sew(lines.map(big), this.thread!, { z: 0.03, length: 0.17, gap: 0.035, thick: 1.5 }) : painted(lines, side ? '#dd5a55' : '#4d84cf'))
+      group.add(now.look.thread ? sew(lines.map(big), this.thread!, { z: 0.03, length: 0.17, gap: 0.035, thick: 1.5 }) : painted(lines, !!side !== this.joined ? '#dd5a55' : '#4d84cf'))
     })
   }
   private thread?: MeshStandardMaterial

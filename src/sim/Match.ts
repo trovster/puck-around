@@ -14,20 +14,25 @@ const FOLLOW = 60
 const DASH = 9
 const LOOK_BACK = 120
 const FUMBLE = 0.8
+const PHASES = ['play', 'goal', 'over'] as const
+/** How many numbers there are in a `report`. */
+const REPORT = 21
 
 export type Event = Contact
   | { type: 'serve'; to: Side; first: boolean } | { type: 'nag'; side: Side } | { type: 'handover'; to: Side }
   /** own: the other side put it in themselves. bumps: how many bumpers it came off on the way. */
   | { type: 'goal'; by: Side; own: boolean; bumps: number } | { type: 'over'; winner: Side }
 
-/** Serve, play, goal, and first to seven. A side without a player is moved by `target`. */
+/** Serve, play, goal, and first to seven. A side without a player is moved by `target`, or `theirs` at the far end. */
 export class Match {
   readonly table: Table
   readonly score: [number, number]
-  phase: 'play' | 'goal' | 'over' = 'play'
+  phase: (typeof PHASES)[number] = 'play'
   time = 0
   /** Where you want your mallet. */
   readonly target = { x: 0, y: HOME }
+  /** Where another person wants theirs. */
+  readonly theirs = { x: 0, y: -HOME }
   private rivals: [Rival | undefined, Rival | undefined]
   private trail: Body[] = []
   private wait = 0
@@ -65,6 +70,21 @@ export class Match {
     return news
   }
 
+  /** Everything that decides what happens next, as numbers, from the other end of the table: turned half way round, with the sides swapped. */
+  get report(): number[] {
+    const { table: { puck, mallets: [you, them] }, score, target } = this
+    return [PHASES.indexOf(this.phase), this.wait, this.still, 1 - this.next, 1 - this.half, score[1], score[0], ...[puck, them, you].flatMap(b => [-b.x, -b.y, -b.vx, -b.vy]), -target.x, -target.y]
+  }
+  /** Carries on from a report. They come from another device, so one that makes no sense is ignored. */
+  protected follow(r: number[]) {
+    if (r.length !== REPORT || !r.every(Number.isFinite)) return false
+    const { table: { puck, mallets }, score, theirs } = this, goals = (n: number) => clamp(Math.floor(n), 0, TO_WIN)
+    this.phase = PHASES[r[0]] ?? 'play'; this.wait = r[1]; this.still = r[2]; this.next = r[3] ? 1 : 0; this.half = r[4] ? 1 : 0; score[0] = goals(r[5]); score[1] = goals(r[6])
+    ;[puck, ...mallets].forEach((b, i) => { [b.x, b.y, b.vx, b.vy] = r.slice(7 + i * 4) as [number, number, number, number] })
+    theirs.x = r[19]; theirs.y = r[20]
+    return true
+  }
+
   private move(side: Side) {
     const { table } = this, m = table.mallets[side], rival = this.rivals[side], x = m.x, y = m.y
     if (rival) {
@@ -73,7 +93,7 @@ export class Match {
       const dx = clamp(want.x, -HALF + MALLET, HALF - MALLET) * g - x, dy = clamp(want.y, -END + MALLET, -MALLET) * g - y, d = Math.hypot(dx, dy), v = Math.min(want.v, d / STEP), k = Math.min(1, STEP * 25)
       m.vx += ((d && dx / d * v) - m.vx) * k; m.vy += ((d && dy / d * v) - m.vy) * k
     } else {
-      const dx = (this.target.x - x) * FOLLOW, dy = (this.target.y - y) * FOLLOW, v = Math.hypot(dx, dy), k = v > DASH ? DASH / v : 1
+      const to = side ? this.theirs : this.target, dx = (to.x - x) * FOLLOW, dy = (to.y - y) * FOLLOW, v = Math.hypot(dx, dy), k = v > DASH ? DASH / v : 1
       m.vx = dx * k; m.vy = dy * k
     }
     m.x += m.vx * STEP; m.y += m.vy * STEP

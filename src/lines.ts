@@ -30,6 +30,15 @@ export function remark(when: When, random: () => number = Math.random): string {
   return line
 }
 
+/** What the card says while two devices find each other, or lose each other: a heading, a line and its button. */
+export const MEETING = {
+  waiting: ['Two can play.', 'Point the other phone’s camera at this. It helps to share the same Wi-Fi.', 'Never mind'],
+  joining: ['Pulling up a chair…', 'Looking for the other player.', 'Never mind'],
+  offline: ['Nobody’s picking up.', 'You both need the internet for a moment, just to be introduced.', 'Back to the start'],
+  silent: ['No answer.', 'Get on the same Wi-Fi, ask them for a new code, and scan that.', 'Back to the start'],
+  left: ['They’ve gone.', 'Either they left, or the Wi-Fi did.', 'Back to the start'],
+} as const
+
 /** What to say about a goal: the oddest thing about it. `score` is yours, then theirs. */
 export function aboutGoal({ by, own, bumps }: { by: 0 | 1; own: boolean; bumps: number }, [you, them]: readonly [number, number]): When {
   if (you === 6 && them === 6) return 'sixAll'

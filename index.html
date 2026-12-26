@@ -127,6 +127,7 @@
             <label class="crazy"><input id="crazy" type="checkbox" role="switch" /><i aria-hidden="true"></i><span>Crazy mode</span></label>
             <button id="go" class="big" type="button">Play</button>
           </div>
+          <button id="multiplayer" class="small" type="button">Multiplayer</button>
         </div>
       </main>
 
@@ -143,7 +144,7 @@
           <p id="verdict"></p>
           <p class="final"><span class="unseen">You </span><b id="yours" class="you"></b><i aria-hidden="true">–</i><span class="unseen"> them </span><b id="theirs" class="them"></b></p>
           <p id="news"></p>
-          <div class="row"><button id="use" class="big" type="button" hidden><span></span></button><button id="again" class="big" type="button"><span>Rematch</span></button><button id="home" class="small" type="button">Change things</button></div>
+          <div class="row"><button id="use" class="big" type="button" hidden><span></span></button><button id="again" class="big" type="button"><span>Rematch</span></button><button id="home" class="small" type="button"><span>Change things</span></button></div>
         </div>
       </section>
 
@@ -158,6 +159,15 @@
           <p>First to seven. Leave the puck on your side for seven seconds and it’s theirs.</p>
           <button id="resume" class="big" type="button">Carry on</button>
           <div class="row"><button id="leave" class="small" type="button">Leave the match</button></div>
+        </div>
+      </section>
+
+      <section id="meeting" class="screen" aria-labelledby="meeting-title">
+        <div class="card sewn">
+          <h2 id="meeting-title"></h2>
+          <canvas id="code" role="img" aria-label="QR code that opens this match on another device"></canvas>
+          <p id="meeting-line" role="status"></p>
+          <button id="meeting-leave" class="small" type="button"><span></span></button>
         </div>
       </section>
 

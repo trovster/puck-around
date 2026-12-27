@@ -8,7 +8,7 @@
 <br>
 [Find out more](https://games.trovster.com/puck-around/)
 
-A funny arcade air hockey game, built with three.js. First to seven, against a plastic mallet with googly eyes or somebody else on their own phone, on a proper table or on one that somebody has upholstered.
+A funny arcade air hockey game, built with three.js. First to seven, against a plastic mallet with googly eyes or somebody else on their own phone, on a proper table or on one that somebody has upholstered. One of the games at the Dog & Duffer, a local English pub: nobody’s any good.
 
 ## Controls
 
